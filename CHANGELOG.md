@@ -6,4 +6,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
-- Initial release
+- Initial release.
+- Register a vLLM language model chat provider that auto-discovers models from the server's
+  `/v1/models` endpoint.
+- Stream chat responses and tool calls via `/v1/chat/completions` for use in agent mode.
+- Add the `vllm.baseUrl` setting and the **vLLM: Set API Key** command (key stored in
+  SecretStorage).

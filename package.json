@@ -12,8 +12,29 @@
   "activationEvents": [],
   "main": "./dist/extension.js",
   "contributes": {
+    "languageModelChatProviders": [
+      {
+        "vendor": "vllm",
+        "displayName": "vLLM",
+        "managementCommand": "vllm-model-provider.setApiKey"
+      }
+    ],
     "commands": [
-    ]
+      {
+        "command": "vllm-model-provider.setApiKey",
+        "title": "vLLM: Set API Key"
+      }
+    ],
+    "configuration": {
+      "title": "vLLM Model Provider",
+      "properties": {
+        "vllm.baseUrl": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Base URL of the vLLM (OpenAI-compatible) server, including the `/v1` suffix. Example: `https://vllm.internal.example.com/v1`"
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "pnpm run package",
@@ -40,6 +61,9 @@
     "typescript": "^6.0.3",
     "@vscode/test-cli": "^0.0.15",
     "@vscode/test-electron": "^3.0.0"
+  },
+  "dependencies": {
+    "openai": "^4.104.0"
   },
   "overrides": {
     "diff": "^8.0.4",
