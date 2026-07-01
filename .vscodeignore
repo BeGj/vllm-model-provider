@@ -5,10 +5,14 @@ node_modules/**
 src/**
 .gitignore
 .yarnrc
+.npmrc
 esbuild.js
 vsc-extension-quickstart.md
+pnpm-lock.yaml
+pnpm-workspace.yaml
 **/tsconfig.json
 **/eslint.config.mjs
 **/*.map
 **/*.ts
 **/.vscode-test.*
+*.vsix
