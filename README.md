@@ -14,16 +14,14 @@ vLLM exposes an OpenAI-compatible API, so this extension talks to your server's
 
 ## Setup
 
-1. Set the **`vllm.baseUrl`** setting to your server's base URL, including the `/v1` suffix —
-   for example `https://vllm.internal.example.com/v1`.
-2. Run **vLLM: Set API Key** from the Command Palette and paste your API key. It is stored in
-   VS Code's [SecretStorage](https://code.visualstudio.com/api/references/vscode-api#SecretStorage),
-   not in settings.
-3. Open the Copilot Chat model picker, choose **Manage Models**, and pick the **vLLM** vendor.
-   The models reported by your server's `/v1/models` endpoint will appear there.
+1. Open the Copilot Chat model picker, choose **Manage Models**, and pick the **vLLM** vendor.
+2. VS Code shows a configuration form for the provider. Enter:
+   - **Base URL** — your server's base URL including the `/v1` suffix, e.g.
+     `https://vllm.internal.example.com/v1`.
+   - **API Key** — your key. It is stored securely as a secret (not in settings).
+3. The models reported by your server's `/v1/models` endpoint appear in the picker.
 
-To change or clear the key later, run **vLLM: Set API Key** again (submit an empty value to
-clear it). The same command is wired as the provider's "manage" action in the model picker.
+To change these later, reopen **Manage Models** and edit the vLLM provider's configuration.
 
 ## Features
 
@@ -31,9 +29,11 @@ clear it). The same command is wired as the provider's "manage" action in the mo
 - Streams responses, including **tool calls**, so models work in Copilot agent mode.
 - Uses each model's reported `max_model_len` as its context window when available.
 
-## Extension Settings
+## Configuration
 
-- `vllm.baseUrl`: Base URL of the vLLM (OpenAI-compatible) server, including the `/v1` suffix.
+The provider's **Base URL** and **API Key** are configured through VS Code's native model
+provider UI (via **Manage Models**), declared by the `configuration` schema in the extension's
+`languageModelChatProviders` contribution. The API key is stored as a secret.
 
 ## Known Issues
 

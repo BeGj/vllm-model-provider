@@ -6,92 +6,65 @@ import type {
 	ChatCompletionToolChoiceOption,
 } from 'openai/resources/chat/completions';
 
-/** Key under which the vLLM API key is stored in VS Code SecretStorage. */
-export const SECRET_KEY = 'vllm-model-provider.apiKey';
-
 /** The vendor id declared in package.json `contributes.languageModelChatProviders`. */
 export const VENDOR = 'vllm';
 
-/** Reads the configured base URL, trimming any trailing slash. Empty string if unset. */
-function getBaseUrl(): string {
-	const raw = vscode.workspace.getConfiguration('vllm').get<string>('baseUrl', '');
-	return raw.trim().replace(/\/+$/, '');
+/**
+ * Resolved provider configuration. Values are entered by the user via the native
+ * configuration UI that VS Code renders from the `configuration` schema declared in
+ * package.json (the `apiKey` field is stored as a secret).
+ */
+interface VllmConfig {
+	baseUrl: string;
+	apiKey: string;
 }
 
 /**
- * Prompts the user for their vLLM API key and stores it in SecretStorage.
- * Submitting an empty value clears the stored key. Returns the new key, or
- * `undefined` if the user cancelled or cleared it.
+ * VS Code 1.125's `@types/vscode` does not yet declare the `configuration` field that the
+ * runtime passes to `provideLanguageModelChatInformation` (it lives in the proposed
+ * `chatProvider` d.ts, but the value is delivered on stable). Read it via this shape.
  */
-export async function setApiKey(context: vscode.ExtensionContext): Promise<string | undefined> {
-	const value = await vscode.window.showInputBox({
-		title: 'vLLM API Key',
-		prompt: 'Enter your vLLM API key. Submit an empty value to clear it.',
-		password: true,
-		ignoreFocusOut: true,
-	});
+type ConfiguredOptions = vscode.PrepareLanguageModelChatModelOptions & {
+	readonly configuration?: { readonly [key: string]: unknown };
+};
 
-	// Cancelled.
-	if (value === undefined) {
-		return undefined;
-	}
-
-	if (value === '') {
-		await context.secrets.delete(SECRET_KEY);
-		vscode.window.showInformationMessage('vLLM API key cleared.');
-		return undefined;
-	}
-
-	await context.secrets.store(SECRET_KEY, value);
-	vscode.window.showInformationMessage('vLLM API key saved.');
-	return value;
+function readConfig(options: vscode.PrepareLanguageModelChatModelOptions): VllmConfig {
+	const raw = (options as ConfiguredOptions).configuration ?? {};
+	const baseUrl = typeof raw.baseUrl === 'string' ? raw.baseUrl.trim().replace(/\/+$/, '') : '';
+	const apiKey = typeof raw.apiKey === 'string' ? raw.apiKey : '';
+	return { baseUrl, apiKey };
 }
 
 export class VllmChatModelProvider implements vscode.LanguageModelChatProvider {
-	constructor(private readonly context: vscode.ExtensionContext) {}
-
-	private async createClient(): Promise<OpenAI | undefined> {
-		const baseURL = getBaseUrl();
-		const apiKey = await this.context.secrets.get(SECRET_KEY);
-		if (!baseURL || !apiKey) {
-			return undefined;
-		}
-		return new OpenAI({ baseURL, apiKey });
-	}
+	// The response callback does not receive the provider configuration, so we cache the
+	// values from the most recent information call. VS Code always resolves model
+	// information (populating the picker) before a model can be selected and used.
+	private config: VllmConfig = { baseUrl: '', apiKey: '' };
 
 	async provideLanguageModelChatInformation(
-		options: { readonly silent: boolean },
+		options: vscode.PrepareLanguageModelChatModelOptions,
 		_token: vscode.CancellationToken,
 	): Promise<vscode.LanguageModelChatInformation[]> {
-		const baseURL = getBaseUrl();
-		let apiKey = await this.context.secrets.get(SECRET_KEY);
+		const config = readConfig(options);
+		this.config = config;
 
-		if (!baseURL || !apiKey) {
-			// Never prompt or surface UI when resolving silently.
-			if (options.silent) {
-				return [];
-			}
-			if (!baseURL) {
-				vscode.window.showWarningMessage(
-					'Set the `vllm.baseUrl` setting to your vLLM server before adding its models.',
-				);
-				return [];
-			}
-			apiKey = await setApiKey(this.context);
-			if (!apiKey) {
-				return [];
-			}
+		if (!config.baseUrl || !config.apiKey) {
+			// Not configured yet — VS Code shows its configuration UI. Nothing to report.
+			return [];
 		}
 
-		const client = new OpenAI({ baseURL, apiKey });
+		const client = new OpenAI({ baseURL: config.baseUrl, apiKey: config.apiKey });
 
 		let models;
 		try {
 			const page = await client.models.list();
 			models = page.data;
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
-			vscode.window.showErrorMessage(`Failed to fetch vLLM models: ${message}`);
+			// Never surface UI in silent mode (e.g. background resolution).
+			if (!options.silent) {
+				const message = err instanceof Error ? err.message : String(err);
+				vscode.window.showErrorMessage(`Failed to fetch vLLM models: ${message}`);
+			}
 			return [];
 		}
 
@@ -124,10 +97,11 @@ export class VllmChatModelProvider implements vscode.LanguageModelChatProvider {
 		progress: vscode.Progress<vscode.LanguageModelResponsePart>,
 		token: vscode.CancellationToken,
 	): Promise<void> {
-		const client = await this.createClient();
-		if (!client) {
-			throw new Error('vLLM is not configured. Set `vllm.baseUrl` and run "vLLM: Set API Key".');
+		const { baseUrl, apiKey } = this.config;
+		if (!baseUrl || !apiKey) {
+			throw new Error('vLLM is not configured. Configure the provider from the model picker first.');
 		}
+		const client = new OpenAI({ baseURL: baseUrl, apiKey });
 
 		const tools = convertTools(options.tools);
 

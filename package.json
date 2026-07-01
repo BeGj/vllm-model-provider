@@ -16,25 +16,27 @@
       {
         "vendor": "vllm",
         "displayName": "vLLM",
-        "managementCommand": "vllm-model-provider.setApiKey"
-      }
-    ],
-    "commands": [
-      {
-        "command": "vllm-model-provider.setApiKey",
-        "title": "vLLM: Set API Key"
-      }
-    ],
-    "configuration": {
-      "title": "vLLM Model Provider",
-      "properties": {
-        "vllm.baseUrl": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "Base URL of the vLLM (OpenAI-compatible) server, including the `/v1` suffix. Example: `https://vllm.internal.example.com/v1`"
+        "configuration": {
+          "properties": {
+            "baseUrl": {
+              "type": "string",
+              "title": "Base URL",
+              "description": "Base URL of the vLLM (OpenAI-compatible) server, including the /v1 suffix, e.g. https://vllm.internal.example.com/v1"
+            },
+            "apiKey": {
+              "type": "string",
+              "secret": true,
+              "title": "API Key",
+              "description": "API key for the vLLM server."
+            }
+          },
+          "required": [
+            "baseUrl",
+            "apiKey"
+          ]
         }
       }
-    }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "pnpm run package",
